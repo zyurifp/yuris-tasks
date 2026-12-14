@@ -180,7 +180,19 @@ nav.tabs button.on svg{filter:drop-shadow(0 2px 8px color-mix(in srgb,var(--a) 6
 .emo-sug{width:40px;height:40px;border-radius:14px;font-size:21px;display:grid;place-items:center;background:var(--surface2);border:1.5px solid var(--line);transition:transform .12s}
 .emo-sug:active{transform:scale(.88)}
 .emo-sug.on{border-color:var(--a);background:color-mix(in srgb,var(--a) 16%,var(--surface2))}
-.picker{margin-top:10px;padding:10px;border-radius:16px;background:var(--surface2);border:1px solid var(--line);max-height:230px;overflow:auto}
+.picker{margin-top:10px;padding:10px;border-radius:16px;background:var(--surface2);border:1px solid var(--line);max-height:290px;overflow:auto}
+.esearch{position:sticky;top:-10px;z-index:1;background:var(--surface2);margin:-10px -10px 4px;padding:10px 10px 6px;display:flex;align-items:center}
+.esearch svg{position:absolute;left:22px;width:17px;height:17px;color:var(--muted);pointer-events:none}
+.esearch .inp{width:100%;padding-left:36px;background:var(--surface)}
+.tonehint{font-size:11.5px;color:var(--muted);margin:0 4px 2px}
+.picker button,.emo-sug{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+.picker .grid button.tv,.emo-sug.tv{position:relative}
+.picker .grid button.tv::after,.emo-sug.tv::after{content:"";position:absolute;right:4px;bottom:4px;width:5px;height:5px;border-radius:50%;background:var(--a3);opacity:.8}
+.tonepop{position:fixed;z-index:90;display:flex;gap:2px;padding:6px;border-radius:18px;background:var(--surface);border:1px solid var(--line);box-shadow:0 12px 34px rgba(0,0,0,.35);opacity:0;transform:translateY(6px) scale(.96);pointer-events:none;transition:all .16s}
+.tonepop.on{opacity:1;transform:none;pointer-events:auto}
+.tonepop button{width:46px;height:46px;border-radius:12px;font-size:28px}
+.tonepop button.cur{background:color-mix(in srgb,var(--a) 20%,transparent)}
+.tonepop button:active{transform:scale(.9)}
 .picker h4{font-size:11px;margin:6px 4px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px}
 .picker .grid{display:grid;grid-template-columns:repeat(8,1fr);gap:2px}
 .picker .grid button{font-size:22px;height:38px;border-radius:10px}
@@ -301,6 +313,7 @@ nav.tabs button.on svg{filter:drop-shadow(0 2px 8px color-mix(in srgb,var(--a) 6
 <div class="overlay" id="overlay"></div>
 <div class="sheet" id="sheet"></div>
 <div class="toast" id="toast"></div>
+<div class="tonepop" id="tonePop"></div>
 <canvas id="fx"></canvas>
 
 <script>
@@ -353,7 +366,8 @@ const DEFAULTS = {
   waterGoal: 4, waterStep: 1,
   summary: { on: true, hour: 7, email: false },
   defaultReminders: [0],
-  theme: 'auto', palette: 'ametista', anim: 'variadas'
+  theme: 'auto', palette: 'ametista', anim: 'variadas',
+  skinTone: '', tones: {}
 };
 const PALETTES = [
   ['ametista', 'Ametista', 'linear-gradient(135deg,#8B5CF6,#6D28D9)'],
@@ -507,7 +521,8 @@ function groups() {
   return {
     today: open.filter(t => !t.due || t.due <= T).sort(byPos),
     next: open.filter(t => t.due && t.due > T).sort((a, b) => (a.due < b.due ? -1 : a.due > b.due ? 1 : byPos(a, b))),
-    done: top.filter(t => t.status === 'completed' && t.completed && dayOf(t.completed) === T).sort((a, b) => (b.completed > a.completed ? 1 : -1))
+    done: top.filter(t => t.status === 'completed' && !t.hidden && t.completed && dayOf(t.completed) === T).sort((a, b) => (b.completed > a.completed ? 1 : -1)),
+    doneAll: top.filter(t => t.status === 'completed' && t.completed && dayOf(t.completed) === T)
   };
 }
 const waterToday = () => S.water[today()] || 0;
@@ -533,6 +548,47 @@ const EMOJI_SETS = {
   'Dinheiro': '💰 💸 💳 🏦 🧮 🪙',
   'Outros': '⭐ ✨ ⏰ 🚗 ⛽ ✈️ 🎮 🌙 ☀️ 🌱 ✅ 📱 🎯 🚀 💈 🧴'
 };
+const EMOJI_PT = "😀 sorriso feliz alegre|😄 feliz rindo alegria|😂 rindo chorar de rir engraçado kkk|🥰 apaixonado amor carinho|😍 apaixonado amei olhos coração|😎 descolado óculos de sol estiloso|🤩 empolgado estrela uau incrível|😴 dormir sono cansado|🥱 bocejo sono cansaço|😌 aliviado calma paz tranquilo|🤔 pensando dúvida pensar|😅 ufa nervoso suor|😢 triste chorando|😡 raiva bravo irritado|🥳 festa comemoração aniversário|🤗 abraço acolher carinho acolhimento|🙏 obrigado gratidão rezar oração por favor|👏 palmas parabéns aplausos|💪 força forte academia músculo treino braço|🫶 coração mãos carinho amor|🤝 aperto de mão acordo parceria reunião negócio contrato|👋 olá tchau oi acenar|👍 joinha ok positivo curtir legal|✌️ paz vitória|🧠 cérebro mente psicologia estudar pensar terapia|👀 olhos olhar ver atenção|🗣️ falar conversar apresentação fala|👥 pessoas grupo equipe reunião time|🙋 levantar a mão eu pergunta|🤷 sei lá dúvida tanto faz|💤 sono dormir zzz soneca|🧘 meditação yoga calma respirar meditar|🏃 correr corrida exercício|🚶 caminhar caminhada andar passear|🏋️ academia musculação peso treino levantamento|🤸 alongamento ginástica alongar|🏊 natação nadar piscina|🚴 bicicleta pedalar ciclismo bike|🏐 vôlei voleibol bola|⚽ futebol bola|🎾 tênis|❤️ coração amor vermelho|💜 coração roxo amor|💙 coração azul|💚 coração verde|🧡 coração laranja|💛 coração amarelo|🖤 coração preto|🤍 coração branco|💔 coração partido|✨ brilho brilhos especial mágico|⭐ estrela favorito destaque|🌟 estrela brilhante|🔥 fogo foguinho sequência intenso quente|💯 cem perfeito|✅ feito concluído check certo|❌ errado cancelar não x|⚠️ atenção aviso cuidado alerta|❗ importante exclamação urgente|❓ pergunta dúvida interrogação|💡 ideia lâmpada luz|📌 fixar alfinete importante lembrar|📍 local lugar endereço mapa|🎯 meta objetivo alvo foco|🚀 foguete lançamento rápido decolar|⏰ despertador alarme hora acordar|⏳ ampulheta tempo esperar prazo|⌛ ampulheta tempo prazo|📅 calendário agenda data|🗓️ calendário planejamento agenda semana planejar|🕐 relógio hora|🔔 sino notificação lembrete|🏠 casa lar|🛏️ cama quarto dormir arrumar|🛋️ sofá sala|🚪 porta|🪟 janela|🧹 vassoura limpar faxina varrer limpeza|🧽 esponja lavar louça limpar|🧼 sabão limpeza lavar sabonete|🧺 cesto roupa lavanderia lavar roupa|🧴 creme loção hidratante protetor|🪥 escova de dente dentes|🚿 chuveiro banho|🛁 banheira banho|🚽 privada banheiro vaso|🗑️ lixo lixeira tirar o lixo|♻️ reciclar reciclagem|🔧 ferramenta consertar chave inglesa|🔨 martelo consertar|🛠️ ferramentas consertar manutenção|🔑 chave senha|🪴 planta vaso varanda regar|🌱 planta muda crescer broto|🌻 flor girassol|🌹 rosa flor|💐 buquê flores presente|🍳 cozinhar ovo frigideira cozinha|📦 caixa pacote entrega encomenda mudança|🛒 mercado compras carrinho supermercado|🛍️ sacola compras shopping|🍎 maçã fruta|🍌 banana fruta|🍓 morango fruta|🍇 uva fruta|🍉 melancia fruta|🥑 abacate|🥗 salada dieta nutrição saudável nutri|🥦 brócolis verdura legume|🥕 cenoura legume|🍗 frango|🥩 carne|🍚 arroz|🍝 macarrão massa|🍕 pizza|🍔 hambúrguer lanche|🍞 pão|🧀 queijo|🥚 ovo|🥛 leite|☕ café xícara|🍵 chá|🧃 suco caixinha|🥤 refrigerante copo bebida|💧 gota água hidratar colírio|🚰 água torneira beber água garrafa|🍺 cerveja|🍷 vinho|🥂 brinde comemorar champanhe|🍰 bolo fatia doce|🎂 bolo aniversário parabéns|🍫 chocolate doce|🍦 sorvete|🍽️ prato refeição almoço jantar comer|🥣 tigela cereal café da manhã ceia|🥜 amendoim castanha|💊 remédio medicamento pílula comprimido|💉 vacina injeção seringa|🩺 médico consulta estetoscópio veterinário|🩹 curativo machucado|🦷 dente dentista|👓 óculos|🕶️ óculos escuros lentes|🧪 exame laboratório química|🩸 sangue exame doação|⚖️ balança peso pesagem justiça direito|🏥 hospital|😷 máscara doente|🌡️ termômetro febre temperatura|🐕 cachorro cão jimmy pet|🐶 cachorro cão filhote pet jimmy|🦮 cão guia cachorro passeio|🐕‍🦺 cão de serviço cachorro|🐾 patas pet passear|🦴 osso petisco cachorro|🐱 gato|🐦 pássaro|🐟 peixe|🐢 tartaruga|🦋 borboleta|🐝 abelha|💼 trabalho maleta escritório emprego vaga|💻 computador notebook trabalho|🖥️ computador monitor|⌨️ teclado digitar|📱 celular telefone|📞 telefone ligar ligação|📧 email e-mail|✉️ carta envelope correio|📨 email recebido mensagem|📮 correio caixa postal|📄 documento formulário página arquivo|📃 documento contrato|📑 documentos|📝 anotar nota escrever prova relatório|✍️ escrever assinar|🖊️ caneta escrever|✏️ lápis escrever|📎 clipe anexo|📋 prancheta lista checklist|📊 gráfico relatório dados planilha|📈 crescimento gráfico investimento subir|📉 queda gráfico cair|🗂️ pastas organizar arquivos|📁 pasta arquivo|🧾 recibo nota fiscal conta|🎤 microfone entrevista apresentar podcast|🎧 fone ouvir música|📢 anúncio comunicado aviso|📣 megafone comunicação divulgar|🔎 lupa pesquisar buscar procurar|🔒 cadeado segurança|⚙️ engrenagem configurar ajustes|🧩 quebra-cabeça desafio|🏆 troféu conquista vitória prêmio|🥇 medalha primeiro lugar ouro|🧑‍💻 programador tecnologia|👨‍⚖️ juiz direito advogado|🪪 documento identidade rg|📚 livros estudar faculdade estudo|📖 livro ler leitura|📓 caderno|📒 caderno anotações|🎓 formatura faculdade diploma graduação estágio|🏫 escola faculdade|🧮 ábaco calcular contas|🔬 microscópio ciência pesquisa|🗒️ bloco de notas|🎉 festa comemoração parabéns confete|🎊 confete festa|🎁 presente aniversário|🎈 balão festa aniversário|💬 mensagem conversa responder chat whatsapp|💌 carta de amor|📸 foto câmera fotografar|🎵 música nota|🎶 música|🎸 violão guitarra|🎮 videogame jogar jogo|🎬 filme cinema|🍿 pipoca cinema filme série|📺 tv televisão série|🎭 teatro|💃 dançar dança|👪 família|💍 anel casamento noivado|🎟️ ingresso evento show|💰 dinheiro saco finanças economizar|💵 dinheiro nota|💸 pagar gastar dinheiro boleto|💳 cartão crédito fatura|🏦 banco|🪙 moeda|🚗 carro dirigir|⛽ gasolina posto combustível abastecer|🚌 ônibus|🚕 táxi uber corrida|✈️ avião viagem voo|🧳 mala viagem|🗺️ mapa viagem|🏖️ praia férias|⛰️ montanha|🏢 prédio escritório empresa|🏪 loja|💈 barbearia cabelo barba corte|💇 cabelo cortar salão|💅 unha manicure|🧖 spa autocuidado|☀️ sol dia manhã|🌤️ sol nuvem tarde|🌙 lua noite|🌧️ chuva|❄️ frio neve|🌈 arco-íris|🌊 onda mar|🧭 bússola direção|🔋 bateria energia|🔌 tomada carregar|🎀 laço presente|🧸 ursinho".split('|').map(l => { const i = l.indexOf(' '); return { e: l.slice(0, i), k: normal(l.slice(i + 1)) }; });
+function searchEmojis(q) {
+  const ws = normal(q).split(' ').filter(Boolean);
+  if (!ws.length) return [];
+  const hits = [];
+  EMOJI_PT.forEach(({ e, k }) => {
+    const words = k.split(' ');
+    let score = 0;
+    for (const w of ws) {
+      if (words.some(x => x === w)) score += 3;
+      else if (words.some(x => x.startsWith(w))) score += 2;
+      else if (k.includes(w)) score += 1;
+      else return;
+    }
+    hits.push([e, score]);
+  });
+  return hits.sort((a, b) => b[1] - a[1]).slice(0, 48).map(h => h[0]);
+}
+const TONES = ['', '\u{1F3FB}', '\u{1F3FC}', '\u{1F3FD}', '\u{1F3FE}', '\u{1F3FF}'];
+const canTone = e => /\p{Emoji_Modifier_Base}/u.test(e || '');
+const stripTone = e => String(e || '').replace(/\p{Emoji_Modifier}/gu, '');
+function withTone(e, t) {
+  const s = stripTone(e);
+  if (!t) return s;
+  const m = s.match(/\p{Emoji_Modifier_Base}/u);
+  if (!m) return s;
+  const i = m.index + m[0].length;
+  let rest = s.slice(i);
+  if (rest.startsWith('\uFE0F')) rest = rest.slice(1);
+  return s.slice(0, i) + t + rest;
+}
+function toneFor(e) {
+  if (!canTone(e)) return e;
+  const base = stripTone(e);
+  const own = (S.settings.tones || {})[base];
+  return withTone(base, own !== undefined ? own : (S.settings.skinTone || ''));
+}
+function emoBtn(act, e, extra = '', cls = '') {
+  const v = toneFor(e);
+  return `<button class="${cls}${canTone(e) ? ' tv' : ''}" data-act="${act}" data-e="${v}" ${extra}>${v}</button>`;
+}
 const DICT = [['agua', '🚰'], ['beber', '💧'], ['academ', '🏋️'], ['treino', '💪'], ['muscul', '🏋️'], ['abdomin', '🔥'], ['prancha', '🔥'], ['flexo', '💪'],
   ['corr', '🏃'], ['jimmy', '🐕'], ['cachorr', '🐶'], ['varanda', '🪴'], ['passe', '🐾'], ['parab', '🎉'], ['aniver', '🎂'], ['financ', '💰'],
   ['pagar', '💸'], ['pagam', '💸'], ['boleto', '💸'], ['fatura', '💳'], ['banco', '🏦'], ['quarto', '🛏️'], ['arrum', '🧹'], ['limp', '🧹'],
@@ -605,8 +661,8 @@ function statusHtml() {
 
 function renderTasks() {
   const g = groups();
-  const total = g.today.length + g.done.length;
-  const pct = total ? g.done.length / total : 0;
+  const total = g.today.length + g.doneAll.length;
+  const pct = total ? g.doneAll.length / total : 0;
   const [hello, hi] = greeting();
   const dateStr = new Intl.DateTimeFormat('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' }).format(new Date());
   const C = 2 * Math.PI * 27;
@@ -616,7 +672,7 @@ function renderTasks() {
     <div class="ring" title="Progresso de hoje">
       <svg viewBox="0 0 64 64"><circle class="bgc" cx="32" cy="32" r="27" fill="none" stroke-width="7"/>
       <circle class="fgc" cx="32" cy="32" r="27" fill="none" stroke-width="7" stroke-linecap="round" stroke-dasharray="${(pct * C).toFixed(1)} ${C.toFixed(1)}"/></svg>
-      <div class="lbl"><div>${g.done.length}/${total}<small>hoje</small></div></div>
+      <div class="lbl"><div>${g.doneAll.length}/${total}<small>hoje</small></div></div>
     </div>
   </header>
   ${statusHtml()}`;
@@ -648,7 +704,8 @@ function renderTasks() {
     }
   }
   if (g.done.length) {
-    h += `<div class="sec"><button class="collapse ${S.ui.showDone ? '' : 'closed'}" data-act="toggleDone">${ICON.chev}Concluídas hoje <span class="count" style="font-size:12px;color:var(--a)">${g.done.length}</span></button></div>`;
+    h += `<div class="sec"><button class="collapse ${S.ui.showDone ? '' : 'closed'}" data-act="toggleDone">${ICON.chev}Concluídas hoje <span class="count" style="font-size:12px;color:var(--a)">${g.done.length}</span></button>
+      <button class="pillbtn" data-act="clearDone">🧹 Limpar concluídas</button></div>`;
     if (S.ui.showDone) h += `<div class="list">${g.done.map(t => itemHtml(t, false)).join('')}</div>`;
   }
   h += `</section>`;
@@ -757,7 +814,7 @@ function computeStats() {
   const g = groups();
   const month = done.filter(t => dayOf(t.completed) >= addDays(T, -29)).length;
   const bestDay = Object.entries(byDay).sort((a, b) => b[1].length - a[1].length)[0];
-  return { streak, best, week, heat, last14, water7, wavg, topEmo, todayDone: g.done.length, todayTotal: g.done.length + g.today.length, weekTotal: week.reduce((a, b) => a + b.n, 0), month, bestDay };
+  return { streak, best, week, heat, last14, water7, wavg, topEmo, todayDone: g.doneAll.length, todayTotal: g.doneAll.length + g.today.length, weekTotal: week.reduce((a, b) => a + b.n, 0), month, bestDay };
 }
 const QUOTES = ['Constância vence intensidade 💜', 'Um passo de cada vez já é caminho ✨', 'Pequenos hábitos, grandes mudanças 🌱', 'Você está construindo algo bonito aqui 🚀', 'Cuidar de si também é produtividade 🧘', 'Feito é melhor que perfeito 💪'];
 function renderStats() {
@@ -808,6 +865,8 @@ function renderSettings() {
     <div class="srow" style="display:block"><div class="t">Tom de roxo</div>
       <div class="swatches">${PALETTES.map(([id, nome, g]) => `<button class="sw ${st.palette === id ? 'on' : ''}" data-act="set" data-k="palette" data-v="${id}"><i style="background:${g}"></i>${nome}</button>`).join('')}</div></div>
     <div class="srow"><div><div class="t">Animações ao concluir</div><div class="d">Variadas sorteia um efeito diferente a cada tarefa</div></div>${seg('anim', [['variadas', 'Variadas'], ['confete', 'Confete'], ['off', 'Sem']])}</div>
+    <div class="srow" style="display:block"><div class="t">Tom de pele dos emojis</div><div class="d">Vale pra todos os emojis que têm variação. Segurando um emoji, você escolhe o tom só dele.</div>
+      <div class="chips" style="margin-top:10px">${TONES.map(t => `<button class="opt ${(st.skinTone || '') === t ? 'on' : ''}" style="font-size:22px;padding:6px 10px" data-act="skin" data-v="${t}">${withTone('👋', t)}</button>`).join('')}</div></div>
     <div class="srow"><div><div class="t">Prioridades</div><div class="d">As cores aparecem na lateral de cada tarefa</div></div>
       <div class="chips"><span class="chip" style="color:#2e1065;background:var(--p1)">Baixa</span><span class="chip" style="color:#fff;background:var(--p2)">Média</span><span class="chip" style="color:#fff;background:var(--p3)">Alta</span></div></div>
   </div>
@@ -896,12 +955,12 @@ function milestones() {
   const T = today();
   const recs = (S.settings.recurring || []).filter(r => (r.days || []).includes(dow(T)));
   const g = groups();
-  const doneToday = g.done.map(t => normal(parseTitle(t.title).text));
+  const doneToday = g.doneAll.map(t => normal(parseTitle(t.title).text));
   const allRec = recs.length && recs.every(r => doneToday.includes(normal(r.text)));
   if (allRec && !LS.get('yt_cele_rec_' + T, false)) {
     LS.set('yt_cele_rec_' + T, true);
     setTimeout(() => { FX.big(); toast('Todas as tarefas de todo dia feitas! 🔥 Sequência mantida'); }, 200);
-  } else if (!g.today.length && g.done.length > 2 && !LS.get('yt_cele_all_' + T, false)) {
+ } else if (!g.today.length && g.doneAll.length > 2 && !LS.get('yt_cele_all_' + T, false)) {
     LS.set('yt_cele_all_' + T, true);
     setTimeout(() => { FX.fireworks(); toast('Lista zerada! Você é demais, Yuri 🎆'); }, 200);
   }
@@ -937,6 +996,16 @@ function sortByTime() {
   applyOrder(out.map(t => t.id));
   toast('Organizei as com horário ⏰', 'Desfazer', () => applyOrder(before));
 }
+function clearDone(el) {
+  if (!confirmTwice(el, 'Toca de novo pra confirmar a limpeza 🧹')) { el.textContent = '🧹 Confirmar limpeza'; setTimeout(() => { if (el.isConnected) el.textContent = '🧹 Limpar concluídas'; }, 3000); return; }
+  let n = 0;
+  S.tasks.forEach(t => { if (t.status === 'completed' && !t.hidden) { t.hidden = true; n++; } });
+  enqueue('clear', {});
+  const r = el.getBoundingClientRect();
+  if (S.settings.anim !== 'off') FX.sparkle(r.left + r.width / 2, r.top + r.height / 2);
+  render();
+  toast(n === 1 ? 'Concluída limpa ✨' : 'Concluídas limpas ✨ Seguem valendo nos indicadores');
+}
 function applyOrder(ids) {
   const g = groups();
   const ordered = ids.map(getTask).filter(Boolean);
@@ -970,16 +1039,32 @@ function closeEditor() {
   ED = null;
   if (document.activeElement) document.activeElement.blur();
 }
+function emojiCats(act, extra) {
+  return Object.entries(EMOJI_SETS).map(([k, v]) => `<h4>${k}</h4><div class="grid">${v.split(' ').map(e => emoBtn(act, e, extra)).join('')}</div>`).join('');
+}
 function pickerHtml(act, extra = '') {
-  return Object.entries(EMOJI_SETS).map(([k, v]) => `<h4>${k}</h4><div class="grid">${v.split(' ').map(e => `<button data-act="${act}" data-e="${e}" ${extra}>${e}</button>`).join('')}</div>`).join('');
+  return `<div class="esearch"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+    <input type="search" class="inp" placeholder="Buscar emoji (cachorro, festa, água…)" data-esearch="${act}" data-extra="${esc(extra)}" autocomplete="off" enterkeyhint="search"></div>
+    <div class="tonehint">Segure um emoji com pontinho pra ver os tons de pele</div>
+    <div class="eres">${emojiCats(act, extra)}</div>`;
+}
+function runEmojiSearch(input) {
+  const act = input.dataset.esearch, extra = input.dataset.extra || '';
+  const box = input.closest('.picker').querySelector('.eres');
+  const q = input.value.trim();
+  if (!q) { box.innerHTML = emojiCats(act, extra); return; }
+  const r = searchEmojis(q);
+  box.innerHTML = r.length
+    ? `<h4>Resultados</h4><div class="grid">${r.map(e => emoBtn(act, e, extra)).join('')}</div>`
+    : `<div class="hint" style="padding:12px 6px;text-align:center">Nenhum emoji com esse nome 🥲 Tenta outra palavra</div>`;
 }
 function drawEditor() {
   if (!ED) return;
   const T = today(), TM = addDays(T, 1);
   const whenOpts = [[T, 'Hoje'], [TM, 'Amanhã'], [null, 'Sem data']];
   const customDate = ED.due && ED.due !== T && ED.due !== TM;
-  const sug = suggestEmojis(ED.text);
-  if (ED.emoji && !sug.includes(ED.emoji)) sug.unshift(ED.emoji);
+  let sug = suggestEmojis(ED.text);
+  if (ED.emoji && !sug.some(e => e === ED.emoji || toneFor(e) === ED.emoji)) sug.unshift(ED.emoji);
   $('#sheet').innerHTML = `<div class="handle"></div>
   <h3>${ED.id ? (ED.isSub ? 'Editar subtarefa' : 'Editar tarefa') : (ED.isSub ? 'Nova subtarefa' : 'Nova tarefa')} ✦</h3>
   <textarea class="tinput" id="edText" rows="2" placeholder="O que você precisa fazer?">${esc(ED.text)}</textarea>
@@ -1014,7 +1099,7 @@ function drawEditor() {
 }
 function emoRowHtml(sug) {
   return `<button class="emo-cur" data-act="togglePicker" aria-label="Escolher emoji">${ED.emoji || '😀'}</button>
-    ${sug.map(e => `<button class="emo-sug ${e === ED.emoji ? 'on' : ''}" data-act="pickEmoji" data-e="${e}">${e}</button>`).join('')}
+    ${sug.map(e => emoBtn('pickEmoji', e, '', 'emo-sug' + (toneFor(e) === ED.emoji || e === ED.emoji ? ' on' : ''))).join('')}
     ${ED.emoji ? `<button class="linkbtn" data-act="noEmoji" style="margin-left:4px">sem</button>` : ''}`;
 }
 function autosize(ta) { if (!ta) return; ta.style.height = 'auto'; ta.style.height = Math.min(160, ta.scrollHeight + 2) + 'px'; }
@@ -1093,26 +1178,33 @@ function deleteFromEditor() {
 /* ---------- conectar ---------- */
 function connCode() { return S.conn ? 'YT1:' + btoa(unescape(encodeURIComponent(JSON.stringify(S.conn)))) : ''; }
 function parseConn(code, url, key) {
-  code = (code || '').trim();
-  if (code.startsWith('YT1:')) { try { return JSON.parse(decodeURIComponent(escape(atob(code.slice(4))))); } catch (e) { return null; } }
-  if (url && key) return { u: url.trim(), k: key.trim() };
+  code = String(code || '').replace(/\s+/g, '');
+  const m = code.match(/yt1[:;.]?([A-Za-z0-9+/=_-]{20,})/i);
+  if (m) {
+    try {
+      const c = JSON.parse(decodeURIComponent(escape(atob(m[1].replace(/-/g, '+').replace(/_/g, '/')))));
+      if (c && c.u && c.k) return { u: String(c.u).trim(), k: String(c.k).trim() };
+    } catch (e) {}
+  }
+  if (url && key) return { u: url.replace(/\s+/g, ''), k: key.replace(/\s+/g, '') };
   return null;
 }
 function openConnect() {
   ED = null;
   $('#sheet').innerHTML = `<div class="handle"></div><h3>Conectar ao seu Google 💜</h3>
     <div class="hint" style="margin-bottom:12px">No celular, cole o código de conexão que aparece no app do computador. No computador, use o endereço e a chave da parte do Google.</div>
-    <div class="field"><div class="label">Código de conexão</div><textarea class="tinput" id="cCode" rows="2" placeholder="YT1:..."></textarea></div>
+    <div class="field"><div class="label">Código de conexão</div><textarea class="tinput" id="cCode" rows="2" placeholder="YT1:..." autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false"></textarea></div>
     <div class="label" style="justify-content:center;margin:8px 0">ou</div>
-    <div class="field"><div class="label">Endereço do app do Google (termina em /exec)</div><input class="tinput" id="cUrl" placeholder="https://script.google.com/macros/s/.../exec"></div>
-    <div class="field"><div class="label">Chave secreta</div><input class="tinput" id="cKey" placeholder="a chave que apareceu no registro"></div>
+    <div class="field"><div class="label">Endereço do app do Google (termina em /exec)</div><input class="tinput" id="cUrl" placeholder="https://script.google.com/macros/s/.../exec" inputmode="url" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false"></div>
+    <div class="field"><div class="label">Chave secreta</div><input class="tinput" id="cKey" placeholder="a chave que apareceu no registro" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false"></div>
     <div class="hint">Ao conectar, as tarefas da prévia saem daqui e entram as do seu Google Tasks.${window.top !== window.self ? '<br><b>Aqui dentro da prévia do Claude a conexão fica bloqueada.</b> Conecte pelo endereço do seu app no GitHub Pages.' : ''}</div>
     <div class="actions"><button class="btn sec2" style="flex:none;padding:0 18px" data-act="close">Cancelar</button><button class="btn" data-act="doConnect" id="cBtn">Conectar</button></div>`;
   $('#overlay').classList.add('on'); $('#sheet').classList.add('on');
 }
 async function doConnect() {
   const c = parseConn($('#cCode').value, $('#cUrl').value, $('#cKey').value);
-  if (!c || !/^https:\/\/script\.google(usercontent)?\.com\//.test(c.u)) { toast('Confere o código ou o endereço 🧐'); return; }
+  if (!c) { toast('Não reconheci o código 🧐 Copia de novo, inteirinho'); return; }
+  if (!/^https:\/\/script\.google(usercontent)?\.com\//.test(c.u)) { toast('O endereço precisa começar com https://script.google.com 🧐'); return; }
   const btn = $('#cBtn'); btn.textContent = 'Testando…'; btn.disabled = true;
   const prev = S.conn; S.conn = c;
   try {
@@ -1161,6 +1253,7 @@ document.addEventListener('click', e => {
     case 'water+': addWater(1, el); break;
     case 'water-': addWater(-1, el); break;
     case 'sortTime': sortByTime(); break;
+    case 'clearDone': clearDone(el); break;
     case 'sync': sync(); break;
     case 'hideBanner': LS.set('yt_hideBanner', true); render(); break;
     case 'toggleDone': S.ui.showDone = !S.ui.showDone; LS.set('yt_showDone', S.ui.showDone); render(); break;
@@ -1169,7 +1262,7 @@ document.addEventListener('click', e => {
     case 'close': closeEditor(); break;
     case 'save': saveEditor(); break;
     case 'del': deleteFromEditor(); break;
-    case 'togglePicker': readEditorInputs(); ED.picker = !ED.picker; drawEditor(); break;
+    case 'togglePicker': readEditorInputs(); ED.picker = !ED.picker; drawEditor(); if (ED.picker) setTimeout(() => { const i = $('#edPicker [data-esearch]'); if (i) i.focus(); }, 40); break;
     case 'pickEmoji': readEditorInputs(); ED.emoji = el.dataset.e; ED.emojiTouched = true; ED.picker = false; drawEditor(); break;
     case 'noEmoji': readEditorInputs(); ED.emoji = ''; ED.emojiTouched = true; drawEditor(); break;
     case 'due': readEditorInputs(); ED.due = el.dataset.v || null; drawEditor(); break;
@@ -1190,6 +1283,7 @@ document.addEventListener('click', e => {
     case 'toggleGuide': $('#guide').classList.toggle('hidden'); el.classList.toggle('closed'); break;
     /* ajustes */
     case 'set': st[el.dataset.k] = el.dataset.v; saveSettings(true); render(); if (el.dataset.k === 'anim' && el.dataset.v !== 'off') { const r = el.getBoundingClientRect(); celebrate(r.left + r.width / 2, r.top + r.height / 2, '💜'); } break;
+    case 'skin': st.skinTone = el.dataset.v || ''; st.tones = {}; saveSettings(true); render(); toast('Tom aplicado em todos os emojis ' + withTone('👋', st.skinTone)); break;
     case 'sumToggle': st.summary.on = !st.summary.on; saveSettings(true); render(); break;
     case 'sumEmail': st.summary.email = !st.summary.email; saveSettings(true); render(); break;
     case 'sumHour': st.summary.hour = +el.dataset.v; saveSettings(true); render(); break;
@@ -1213,6 +1307,7 @@ function confirmTwice(el, msg) { if (sureEl === el) { sureEl = null; return true
 $('#overlay').addEventListener('click', closeEditor);
 document.addEventListener('click', e => { if (e.target.id === 'edDate' && e.target.showPicker) { try { e.target.showPicker(); } catch (x) {} } });
 document.addEventListener('input', e => {
+  if (e.target.dataset && e.target.dataset.esearch) { runEmojiSearch(e.target); return; }
   if (e.target.id === 'edText' && ED) {
     autosize(e.target);
     ED.text = e.target.value;
@@ -1220,7 +1315,7 @@ document.addEventListener('input', e => {
     window._sugT = setTimeout(() => {
       if (!ED) return;
       const sug = suggestEmojis(ED.text);
-      if (!ED.emojiTouched && sug.length && score1(ED.text)) ED.emoji = sug[0];
+      if (!ED.emojiTouched && sug.length && score1(ED.text)) ED.emoji = toneFor(sug[0]);
       if (ED.emoji && !sug.includes(ED.emoji)) sug.unshift(ED.emoji);
       const row = $('#emoRow'); if (row) row.innerHTML = emoRowHtml(sug);
     }, 220);
@@ -1237,6 +1332,7 @@ document.addEventListener('change', e => {
   if (e.target.id === 'edDate') { readEditorInputs(); ED.due = e.target.value || null; drawEditor(); }
 });
 document.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && e.target.dataset && e.target.dataset.esearch) { e.preventDefault(); const b = e.target.closest('.picker').querySelector('.eres button'); if (b) b.click(); return; }
   if (e.key === 'Enter' && e.target.id === 'edText' && !e.shiftKey) { e.preventDefault(); saveEditor(); }
   if (e.key === 'Escape' && $('#sheet').classList.contains('on')) closeEditor();
 });
@@ -1315,6 +1411,40 @@ function endDrag() {
 }
 document.addEventListener('pointerup', endDrag);
 document.addEventListener('pointercancel', endDrag);
+
+/* ---------- tons de pele: segurar o emoji ---------- */
+let LP = null, lpFired = false;
+document.addEventListener('pointerdown', e => {
+  const b = e.target.closest('button.tv[data-e]'); if (!b) return;
+  lpFired = false; clearTimeout(LP && LP.t);
+  LP = { b, x: e.clientX, y: e.clientY, t: setTimeout(() => { lpFired = true; openTones(b); }, 420) };
+});
+document.addEventListener('pointermove', e => { if (LP && Math.hypot(e.clientX - LP.x, e.clientY - LP.y) > 9) { clearTimeout(LP.t); LP = null; } });
+['pointerup', 'pointercancel'].forEach(ev => document.addEventListener(ev, () => { if (LP) { clearTimeout(LP.t); LP = null; } }));
+document.addEventListener('contextmenu', e => { const b = e.target.closest('button.tv[data-e]'); if (b) { e.preventDefault(); lpFired = true; openTones(b); setTimeout(() => { lpFired = false; }, 300); } });
+document.addEventListener('click', e => {
+  const pop = $('#tonePop');
+  if (lpFired && e.target.closest('button.tv')) { e.stopPropagation(); e.preventDefault(); lpFired = false; return; }
+  const tb = e.target.closest('[data-tonebase]');
+  if (tb) {
+    S.settings.tones = Object.assign({}, S.settings.tones, { [tb.dataset.tonebase]: tb.dataset.tone });
+    saveSettings(true);
+  }
+  if (pop.classList.contains('on') && !e.target.closest('#tonePop')) { pop.classList.remove('on'); e.stopPropagation(); e.preventDefault(); return; }
+  if (tb) pop.classList.remove('on');
+}, true);
+function openTones(b) {
+  const base = stripTone(b.dataset.e);
+  const cur = b.dataset.e;
+  const attrs = [...b.attributes].filter(a => a.name.startsWith('data-') && a.name !== 'data-e').map(a => `${a.name}="${esc(a.value)}"`).join(' ');
+  const pop = $('#tonePop');
+  pop.innerHTML = TONES.map(t => { const v = withTone(base, t); return `<button ${attrs} data-e="${v}" data-tonebase="${esc(base)}" data-tone="${t}" class="${v === cur ? 'cur' : ''}">${v}</button>`; }).join('');
+  const r = b.getBoundingClientRect();
+  const w = 6 * 48 + 12;
+  pop.style.left = Math.max(8, Math.min(innerWidth - w - 8, r.left + r.width / 2 - w / 2)) + 'px';
+  pop.style.top = Math.max(8, r.top - 66) + 'px';
+  pop.classList.add('on');
+}
 
 /* ---------- toast ---------- */
 let toastT = null;
