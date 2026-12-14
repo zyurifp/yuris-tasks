@@ -357,7 +357,7 @@ const LS = {
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} },
   del(k) { try { localStorage.removeItem(k); } catch (e) {} }
 };
-const APP_VERSION = '1.9';
+const APP_VERSION = '2.0';
 const DIAS = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'];
 const DIAS_LONGO = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
 
@@ -539,7 +539,7 @@ function groups() {
   return {
     today: open.filter(t => !t.due || t.due <= T).sort(byPos),
     next: open.filter(t => t.due && t.due > T).sort((a, b) => (a.due < b.due ? -1 : a.due > b.due ? 1 : byPos(a, b))),
-    done: top.filter(t => t.status === 'completed' && t.completed && dayOf(t.completed) === T && !(S.settings.clearedAt && t.completed <= S.settings.clearedAt)).sort((a, b) => (b.completed > a.completed ? 1 : -1)),
+    done: top.filter(t => t.status === 'completed' && !t.archived && t.completed && dayOf(t.completed) === T && !(S.settings.clearedAt && t.completed <= S.settings.clearedAt)).sort((a, b) => (b.completed > a.completed ? 1 : -1)),
     doneAll: top.filter(t => t.status === 'completed' && t.completed && dayOf(t.completed) === T)
   };
 }
