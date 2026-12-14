@@ -163,8 +163,14 @@ nav.tabs button.on svg{filter:drop-shadow(0 2px 8px color-mix(in srgb,var(--a) 6
 .sheet.on{transform:none;visibility:visible;transition:transform .32s cubic-bezier(.2,.9,.2,1)}
 @media(min-width:700px){.sheet{left:50%;right:auto;width:560px;bottom:auto;top:50%;border-radius:26px;transform:translate(-50%,-40%) scale(.96);opacity:0;pointer-events:none;transition:all .25s}
   .sheet.on{transform:translate(-50%,-50%);opacity:1;pointer-events:auto}}
-.handle{width:42px;height:5px;border-radius:9px;background:var(--line);margin:2px auto 12px}
-.sheet h3{margin:0 0 12px;font-size:18px;font-weight:800}
+.handle{width:42px;height:5px;border-radius:9px;background:var(--line);margin:2px auto 8px}
+.shead{position:sticky;top:-10px;z-index:3;background:var(--surface);margin:-10px -18px 4px;padding:10px 18px 8px;touch-action:none;cursor:grab}
+.shead .row{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.sheet h3{margin:0;font-size:18px;font-weight:800}
+.closeX{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:var(--surface2);border:1px solid var(--line);color:var(--text);flex:none}
+.closeX svg{width:18px;height:18px}
+.closeX:active{transform:scale(.9)}
+.sheet.dragging{transition:none}
 .field{margin:14px 0}
 .label{font-size:12px;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:.6px;margin-bottom:8px;display:flex;align-items:center;gap:6px}
 .tinput{width:100%;border:1.5px solid var(--line);background:var(--surface2);border-radius:16px;padding:13px 14px;resize:none;outline:none;line-height:1.4;min-height:52px}
@@ -1061,13 +1067,15 @@ function runEmojiSearch(input) {
 }
 function drawEditor() {
   if (!ED) return;
+  const keepScroll = $('#sheet').scrollTop;
+  setTimeout(() => { $('#sheet').scrollTop = keepScroll; }, 0);
   const T = today(), TM = addDays(T, 1);
   const whenOpts = [[T, 'Hoje'], [TM, 'Amanhã'], [null, 'Sem data']];
   const customDate = ED.due && ED.due !== T && ED.due !== TM;
   let sug = suggestEmojis(ED.text);
   if (ED.emoji && !sug.some(e => e === ED.emoji || toneFor(e) === ED.emoji)) sug.unshift(ED.emoji);
-  $('#sheet').innerHTML = `<div class="handle"></div>
-  <h3>${ED.id ? (ED.isSub ? 'Editar subtarefa' : 'Editar tarefa') : (ED.isSub ? 'Nova subtarefa' : 'Nova tarefa')} ✦</h3>
+  $('#sheet').innerHTML = `${sheetHead((ED.id ? (ED.isSub ? 'Editar subtarefa' : 'Editar tarefa') : (ED.isSub ? 'Nova subtarefa' : 'Nova tarefa')) + ' ✦')}
+  <div style="height:8px"></div>
   <textarea class="tinput" id="edText" rows="2" placeholder="O que você precisa fazer?">${esc(ED.text)}</textarea>
   <div class="field"><div class="label">Emoji</div>
     <div class="emo-row" id="emoRow">${emoRowHtml(sug)}</div>
@@ -1102,6 +1110,9 @@ function emoRowHtml(sug) {
   return `<button class="emo-cur" data-act="togglePicker" aria-label="Escolher emoji">${ED.emoji || '😀'}</button>
     ${sug.map(e => emoBtn('pickEmoji', e, '', 'emo-sug' + (toneFor(e) === ED.emoji || e === ED.emoji ? ' on' : ''))).join('')}
     ${ED.emoji ? `<button class="linkbtn" data-act="noEmoji" style="margin-left:4px">sem</button>` : ''}`;
+}
+function sheetHead(title) {
+  return `<div class="shead"><div class="handle"></div><div class="row"><h3>${title}</h3><button class="closeX" data-act="close" aria-label="Fechar sem salvar">${ICON.x}</button></div></div>`;
 }
 function autosize(ta) { if (!ta) return; ta.style.height = 'auto'; ta.style.height = Math.min(160, ta.scrollHeight + 2) + 'px'; }
 function readEditorInputs() {
@@ -1192,7 +1203,7 @@ function parseConn(code, url, key) {
 }
 function openConnect() {
   ED = null;
-  $('#sheet').innerHTML = `<div class="handle"></div><h3>Conectar ao seu Google 💜</h3>
+  $('#sheet').innerHTML = `${sheetHead('Conectar ao seu Google 💜')}<div style="height:8px"></div>
     <div class="hint" style="margin-bottom:12px">No celular, cole o código de conexão que aparece no app do computador. No computador, use o endereço e a chave da parte do Google.</div>
     <div class="field"><div class="label">Código de conexão</div><textarea class="tinput" id="cCode" rows="2" placeholder="YT1:..." autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false"></textarea></div>
     <div class="label" style="justify-content:center;margin:8px 0">ou</div>
@@ -1412,6 +1423,29 @@ function endDrag() {
 }
 document.addEventListener('pointerup', endDrag);
 document.addEventListener('pointercancel', endDrag);
+
+/* ---------- puxar a janela pra baixo pra fechar ---------- */
+let SW = null;
+document.addEventListener('pointerdown', e => {
+  const h = e.target.closest('.shead'); if (!h || e.target.closest('button') || matchMedia('(min-width:700px)').matches) return;
+  SW = { y: e.clientY, dy: 0, t: Date.now() };
+  $('#sheet').classList.add('dragging');
+});
+document.addEventListener('pointermove', e => {
+  if (!SW) return;
+  SW.dy = Math.max(0, e.clientY - SW.y);
+  $('#sheet').style.transform = `translateY(${SW.dy}px)`;
+});
+function endSwipe() {
+  if (!SW) return;
+  const sh = $('#sheet');
+  const fast = SW.dy > 40 && Date.now() - SW.t < 250;
+  sh.classList.remove('dragging'); sh.style.transform = '';
+  if (SW.dy > 110 || fast) closeEditor();
+  SW = null;
+}
+document.addEventListener('pointerup', endSwipe);
+document.addEventListener('pointercancel', endSwipe);
 
 /* ---------- tons de pele: segurar o emoji ---------- */
 let LP = null, lpFired = false;
