@@ -521,7 +521,7 @@ function groups() {
   return {
     today: open.filter(t => !t.due || t.due <= T).sort(byPos),
     next: open.filter(t => t.due && t.due > T).sort((a, b) => (a.due < b.due ? -1 : a.due > b.due ? 1 : byPos(a, b))),
-    done: top.filter(t => t.status === 'completed' && !t.hidden && t.completed && dayOf(t.completed) === T).sort((a, b) => (b.completed > a.completed ? 1 : -1)),
+    done: top.filter(t => t.status === 'completed' && t.completed && dayOf(t.completed) === T && !(S.settings.clearedAt && t.completed <= S.settings.clearedAt)).sort((a, b) => (b.completed > a.completed ? 1 : -1)),
     doneAll: top.filter(t => t.status === 'completed' && t.completed && dayOf(t.completed) === T)
   };
 }
@@ -998,8 +998,9 @@ function sortByTime() {
 }
 function clearDone(el) {
   if (!confirmTwice(el, 'Toca de novo pra confirmar a limpeza 🧹')) { el.textContent = '🧹 Confirmar limpeza'; setTimeout(() => { if (el.isConnected) el.textContent = '🧹 Limpar concluídas'; }, 3000); return; }
-  let n = 0;
-  S.tasks.forEach(t => { if (t.status === 'completed' && !t.hidden) { t.hidden = true; n++; } });
+  const n = groups().done.length;
+  S.settings.clearedAt = new Date().toISOString();
+  saveSettings(false);
   enqueue('clear', {});
   const r = el.getBoundingClientRect();
   if (S.settings.anim !== 'off') FX.sparkle(r.left + r.width / 2, r.top + r.height / 2);
