@@ -171,6 +171,16 @@ nav.tabs button.on svg{filter:drop-shadow(0 2px 8px color-mix(in srgb,var(--a) 6
 .closeX svg{width:18px;height:18px}
 .closeX:active{transform:scale(.9)}
 .sheet.dragging{transition:none}
+.cfback{position:fixed;inset:0;z-index:95;background:rgba(10,5,20,.5);display:grid;place-items:center;padding:20px;opacity:0;pointer-events:none;transition:opacity .2s}
+.cfback.on{opacity:1;pointer-events:auto}
+.cfcard{width:100%;max-width:360px;background:var(--surface);border:1px solid var(--line);border-radius:24px;padding:22px 18px 16px;box-shadow:0 20px 60px rgba(0,0,0,.45);transform:scale(.94);transition:transform .2s cubic-bezier(.2,.9,.2,1);text-align:center}
+.cfback.on .cfcard{transform:none}
+.cfcard .big{font-size:34px}
+.cfcard h4{margin:6px 0 6px;font-size:18px;font-weight:800}
+.cfcard p{margin:0 0 16px;color:var(--muted);font-size:14px;line-height:1.45}
+.cfcard .btn{width:100%;flex:none;margin-top:8px;height:48px;font-size:15px}
+.cfcard .btn.danger{background:var(--surface2);color:#f43f5e;box-shadow:none;border:1px solid var(--line)}
+.cfcard .btn.plain{background:none;color:var(--muted);box-shadow:none;height:42px}
 .field{margin:14px 0}
 .label{font-size:12px;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:.6px;margin-bottom:8px;display:flex;align-items:center;gap:6px}
 .tinput{width:100%;border:1.5px solid var(--line);background:var(--surface2);border-radius:16px;padding:13px 14px;resize:none;outline:none;line-height:1.4;min-height:52px}
@@ -320,6 +330,7 @@ nav.tabs button.on svg{filter:drop-shadow(0 2px 8px color-mix(in srgb,var(--a) 6
 <div class="sheet" id="sheet"></div>
 <div class="toast" id="toast"></div>
 <div class="tonepop" id="tonePop"></div>
+<div class="cfback" id="cfBack"><div class="cfcard" id="cfCard"></div></div>
 <canvas id="fx"></canvas>
 
 <script>
@@ -346,6 +357,7 @@ const LS = {
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} },
   del(k) { try { localStorage.removeItem(k); } catch (e) {} }
 };
+const APP_VERSION = '1.9';
 const DIAS = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'];
 const DIAS_LONGO = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
 
@@ -921,7 +933,7 @@ function renderSettings() {
         <li>Abra pelo ícone roxo novo, vá em Ajustes, toque em Conectar e cole o seu código.</li>
       </ol></div>
   </div>
-  <div class="quote" style="margin-bottom:10px">Yuri's Tasks · feito sob medida 💜</div>
+  <div class="quote" style="margin-bottom:10px">Yuri's Tasks · versão ${APP_VERSION} · feito sob medida 💜</div>
   </section>`;
 }
 
@@ -1030,17 +1042,43 @@ function openEditor(id, parentId) {
   if (t) {
     const p = parseTitle(t.title);
     ED = { id: t.id, isSub: !!t.parent, text: p.text, emoji: p.emoji, time: p.time || '', due: t.due, notes: t.notes || '', prio: t.prio || 0,
-      rem: t.rem ? t.rem.slice() : (p.time ? (S.settings.defaultReminders || []).slice() : []),
+      rem: t.rem ? t.rem.slice() : [], // mostra exatamente o que existe: sem lembrete salvo = Sem aviso
       subs: childrenOf(t.id).map(k => ({ id: k.id, text: k.title, done: k.status === 'completed' })), newSubs: [], picker: false, sure: false, emojiTouched: true };
   } else {
     const evening = new Date().getHours() >= 20;
     ED = { id: null, isSub: !!parentId, parent: parentId || null, text: '', emoji: '', time: '', due: parentId ? null : (evening ? addDays(T, 1) : T), notes: '', prio: 0,
       rem: (S.settings.defaultReminders || []).slice(), subs: [], newSubs: [], picker: false, sure: false, emojiTouched: false };
   }
+  ED.orig = editorSig();
   drawEditor();
   $('#overlay').classList.add('on'); $('#sheet').classList.add('on');
   if (!id) setTimeout(() => { const i = $('#edText'); if (i) i.focus(); }, 60);
 }
+function editorSig() {
+  if (!ED) return '';
+  return JSON.stringify({
+    text: (ED.text || '').replace(/\s+/g, ' ').trim(), emoji: ED.emoji || '', time: ED.time || '', due: ED.due || null,
+    notes: (ED.notes || '').trim(), prio: ED.prio || 0, rem: (ED.time ? (ED.rem || []).slice().sort((a, b) => a - b) : []),
+    subs: (ED.subs || []).map(x => (x.text || '').trim()), news: (ED.newSubs || []).map(x => x.trim()).filter(Boolean),
+    del: pendingSubDeletes.length
+  });
+}
+function tryClose() {
+  if (!$('#sheet').classList.contains('on')) return;
+  if (!ED) { closeEditor(); return; }
+  readEditorInputs();
+  const isNew = !ED.id;
+  const blankNew = isNew && !ED.text.trim() && !ED.notes.trim() && !ED.newSubs.some(x => x.trim());
+  if (blankNew || editorSig() === ED.orig) { closeEditor(); return; }
+  $('#cfCard').innerHTML = `<div class="big">${isNew ? '📝' : '✏️'}</div>
+    <h4>${isNew ? 'Descartar essa tarefa nova?' : 'Sair sem salvar?'}</h4>
+    <p>${isNew ? 'Você começou a escrever uma tarefa e ela ainda não foi adicionada.' : 'Você fez alterações nessa tarefa que ainda não foram salvas.'}</p>
+    <button class="btn" data-act="cfSave">${isNew ? 'Adicionar tarefa' : 'Salvar alterações'}</button>
+    <button class="btn danger" data-act="cfDiscard">Descartar</button>
+    <button class="btn plain" data-act="cfStay">Continuar editando</button>`;
+  $('#cfBack').classList.add('on');
+}
+function hideConfirm() { $('#cfBack').classList.remove('on'); }
 function closeEditor() {
   $('#overlay').classList.remove('on'); $('#sheet').classList.remove('on');
   ED = null;
@@ -1271,7 +1309,10 @@ document.addEventListener('click', e => {
     case 'toggleDone': S.ui.showDone = !S.ui.showDone; LS.set('yt_showDone', S.ui.showDone); render(); break;
     case 'toggleNext': S.ui.showNext = !S.ui.showNext; LS.set('yt_showNext', S.ui.showNext); render(); break;
     /* editor */
-    case 'close': closeEditor(); break;
+    case 'close': tryClose(); break;
+    case 'cfSave': hideConfirm(); saveEditor(); break;
+    case 'cfDiscard': hideConfirm(); closeEditor(); break;
+    case 'cfStay': hideConfirm(); break;
     case 'save': saveEditor(); break;
     case 'del': deleteFromEditor(); break;
     case 'togglePicker': readEditorInputs(); ED.picker = !ED.picker; drawEditor(); if (ED.picker) setTimeout(() => { const i = $('#edPicker [data-esearch]'); if (i) i.focus(); }, 40); break;
@@ -1316,7 +1357,8 @@ function deferredDelete(s) { pendingSubDeletes.push(s); }
 let sureEl = null;
 function confirmTwice(el, msg) { if (sureEl === el) { sureEl = null; return true; } sureEl = el; toast(msg); setTimeout(() => { if (sureEl === el) sureEl = null; }, 3000); return false; }
 
-$('#overlay').addEventListener('click', closeEditor);
+$('#overlay').addEventListener('click', tryClose);
+$('#cfBack').addEventListener('click', e => { if (e.target.id === 'cfBack') hideConfirm(); });
 document.addEventListener('click', e => { if (e.target.id === 'edDate' && e.target.showPicker) { try { e.target.showPicker(); } catch (x) {} } });
 document.addEventListener('input', e => {
   if (e.target.dataset && e.target.dataset.esearch) { runEmojiSearch(e.target); return; }
@@ -1346,7 +1388,7 @@ document.addEventListener('change', e => {
 document.addEventListener('keydown', e => {
   if (e.key === 'Enter' && e.target.dataset && e.target.dataset.esearch) { e.preventDefault(); const b = e.target.closest('.picker').querySelector('.eres button'); if (b) b.click(); return; }
   if (e.key === 'Enter' && e.target.id === 'edText' && !e.shiftKey) { e.preventDefault(); saveEditor(); }
-  if (e.key === 'Escape' && $('#sheet').classList.contains('on')) closeEditor();
+  if (e.key === 'Escape') { if ($('#cfBack').classList.contains('on')) hideConfirm(); else if ($('#sheet').classList.contains('on')) tryClose(); }
 });
 
 /* subtarefa removida no editor: some do app e do Google ao salvar */
@@ -1365,7 +1407,7 @@ function ensureRecurringLocal() {
     if (!(r.days || []).includes(dow(T))) return;
     const n = normal(r.text);
     const has = top.some(t => normal(parseTitle(t.title).text) === n && (t.status !== 'completed' || dayOf(t.completed) === T));
-    if (!has) S.tasks.push({ id: 'tmp_' + Math.random().toString(36).slice(2, 10), title: compose(r.text, r.emoji, null), notes: '', status: 'needsAction', completed: null, due: T, parent: null, position: '0000000000000000000' + Math.floor(Math.random() * 9), prio: 0, rem: null });
+    if (!has) S.tasks.push({ id: 'tmp_' + Math.random().toString(36).slice(2, 10), title: compose(r.text, r.emoji, null), notes: '', status: 'needsAction', completed: null, due: null, parent: null, position: '0000000000000000000' + Math.floor(Math.random() * 9), prio: 0, rem: null });
   });
   persist();
 }
@@ -1441,7 +1483,7 @@ function endSwipe() {
   const sh = $('#sheet');
   const fast = SW.dy > 40 && Date.now() - SW.t < 250;
   sh.classList.remove('dragging'); sh.style.transform = '';
-  if (SW.dy > 110 || fast) closeEditor();
+  if (SW.dy > 110 || fast) tryClose();
   SW = null;
 }
 document.addEventListener('pointerup', endSwipe);
@@ -1606,7 +1648,16 @@ render();
 if (!isDemo()) { if (Q.items.length) runQueue(); else sync(); }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { if (!isDemo()) sync(); else { ensureRecurringLocal(); render(); } } });
 setInterval(() => { if (document.visibilityState === 'visible' && !isDemo() && !$('#sheet').classList.contains('on') && !DR) sync(); }, 90000);
-if ('serviceWorker' in navigator && location.protocol === 'https:') { try { navigator.serviceWorker.register('sw.js').catch(() => {}); } catch (e) {} }
+if ('serviceWorker' in navigator && location.protocol === 'https:' && window.top === window.self) {
+  try {
+    const hadController = !!navigator.serviceWorker.controller;
+    let reloaded = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => { if (hadController && !reloaded) { reloaded = true; location.reload(); } });
+    navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(reg => {
+      document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') reg.update().catch(() => {}); });
+    }).catch(() => {});
+  } catch (e) {}
+}
 </script>
 </body>
 </html>
