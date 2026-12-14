@@ -357,7 +357,7 @@ const LS = {
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} },
   del(k) { try { localStorage.removeItem(k); } catch (e) {} }
 };
-const APP_VERSION = '1.7';
+const APP_VERSION = '1.9';
 const DIAS = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'];
 const DIAS_LONGO = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
 
@@ -1042,7 +1042,7 @@ function openEditor(id, parentId) {
   if (t) {
     const p = parseTitle(t.title);
     ED = { id: t.id, isSub: !!t.parent, text: p.text, emoji: p.emoji, time: p.time || '', due: t.due, notes: t.notes || '', prio: t.prio || 0,
-      rem: t.rem ? t.rem.slice() : (p.time ? (S.settings.defaultReminders || []).slice() : []),
+      rem: t.rem ? t.rem.slice() : [], // mostra exatamente o que existe: sem lembrete salvo = Sem aviso
       subs: childrenOf(t.id).map(k => ({ id: k.id, text: k.title, done: k.status === 'completed' })), newSubs: [], picker: false, sure: false, emojiTouched: true };
   } else {
     const evening = new Date().getHours() >= 20;
@@ -1407,7 +1407,7 @@ function ensureRecurringLocal() {
     if (!(r.days || []).includes(dow(T))) return;
     const n = normal(r.text);
     const has = top.some(t => normal(parseTitle(t.title).text) === n && (t.status !== 'completed' || dayOf(t.completed) === T));
-    if (!has) S.tasks.push({ id: 'tmp_' + Math.random().toString(36).slice(2, 10), title: compose(r.text, r.emoji, null), notes: '', status: 'needsAction', completed: null, due: T, parent: null, position: '0000000000000000000' + Math.floor(Math.random() * 9), prio: 0, rem: null });
+    if (!has) S.tasks.push({ id: 'tmp_' + Math.random().toString(36).slice(2, 10), title: compose(r.text, r.emoji, null), notes: '', status: 'needsAction', completed: null, due: null, parent: null, position: '0000000000000000000' + Math.floor(Math.random() * 9), prio: 0, rem: null });
   });
   persist();
 }
