@@ -357,7 +357,7 @@ const LS = {
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} },
   del(k) { try { localStorage.removeItem(k); } catch (e) {} }
 };
-const APP_VERSION = '2.1';
+const APP_VERSION = '2.2';
 const DIAS = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'];
 const DIAS_LONGO = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
 
@@ -808,12 +808,15 @@ function itemHtml(t, draggable) {
 /* ---------- indicadores ---------- */
 function computeStats() {
   const T = today();
+  const start = S.settings.statsStart || '0000-00-00';
   const recs = S.settings.recurring || [];
-  const done = S.tasks.filter(t => t.status === 'completed' && t.completed && !t.parent);
+  const done = S.tasks.filter(t => t.status === 'completed' && t.completed && !t.parent && dayOf(t.completed) >= start);
   const byDay = {};
   done.forEach(t => { const d = dayOf(t.completed); (byDay[d] || (byDay[d] = [])).push(t); });
+  const waterOf = d => (d >= start ? (S.water[d] || 0) : 0);
   const recDone = (d, r) => {
-    if (r.water && (S.water[d] || 0) >= (Number(S.settings.waterGoal) || 4)) return true;
+    if (d < start) return false;
+    if (r.water && waterOf(d) >= (Number(S.settings.waterGoal) || 4)) return true;
     return (byDay[d] || []).some(t => normal(parseTitle(t.title).text) === normal(r.text));
   };
   const fullDay = d => { const act = recs.filter(r => (r.days || []).includes(dow(d))); return act.length > 0 && act.every(r => recDone(d, r)); };
@@ -824,8 +827,8 @@ function computeStats() {
   const last7 = [...Array(7)].map((_, k) => addDays(T, k - 6));
   const week = last7.map(d => ({ d, n: (byDay[d] || []).length }));
   const last14 = [...Array(14)].map((_, k) => addDays(T, k - 13));
-  const heat = recs.map(r => ({ r, cells: last14.map(d => ({ d, on: recDone(d, r), active: (r.days || []).includes(dow(d)) })) }));
-  const water7 = last7.map(d => ({ d, v: S.water[d] || 0 }));
+  const heat = recs.map(r => ({ r, cells: last14.map(d => ({ d, on: recDone(d, r), active: d >= start && (r.days || []).includes(dow(d)) })) }));
+  const water7 = last7.map(d => ({ d, v: waterOf(d) }));
   const wavg = water7.reduce((a, b) => a + b.v, 0) / 7;
   const emo = {};
   done.filter(t => t.completed >= new Date(Date.now() - 30 * 864e5).toISOString()).forEach(t => { const e = parseTitle(t.title).emoji; if (e) emo[e] = (emo[e] || 0) + 1; });
@@ -833,7 +836,8 @@ function computeStats() {
   const g = groups();
   const month = done.filter(t => dayOf(t.completed) >= addDays(T, -29)).length;
   const bestDay = Object.entries(byDay).sort((a, b) => b[1].length - a[1].length)[0];
-  return { streak, best, week, heat, last14, water7, wavg, topEmo, todayDone: g.doneAll.length, todayTotal: g.doneAll.length + g.today.length, weekTotal: week.reduce((a, b) => a + b.n, 0), month, bestDay };
+  const todayCounts = T >= start;
+  return { start: S.settings.statsStart || null, todayCounts, streak, best, week, heat, last14, water7, wavg, topEmo, todayDone: todayCounts ? g.doneAll.length : 0, todayTotal: todayCounts ? g.doneAll.length + g.today.length : 0, weekTotal: week.reduce((a, b) => a + b.n, 0), month, bestDay };
 }
 const QUOTES = ['Constância vence intensidade 💜', 'Um passo de cada vez já é caminho ✨', 'Pequenos hábitos, grandes mudanças 🌱', 'Você está construindo algo bonito aqui 🚀', 'Cuidar de si também é produtividade 🧘', 'Feito é melhor que perfeito 💪'];
 function renderStats() {
@@ -844,7 +848,8 @@ function renderStats() {
   const fmt = x => String(Math.round(x * 10) / 10).replace('.', ',');
   const d2 = d => DIAS_LONGO[dow(d)];
   return `<section class="view">
-  <header class="top"><div><div class="date">seu progresso</div><h1>Indicadores <span class="brand">✦</span></h1></div></header>
+  <header class="top"><div><div class="date">${s.start ? 'contando desde ' + s.start.slice(8, 10) + '/' + s.start.slice(5, 7) : 'seu progresso'}</div><h1>Indicadores <span class="brand">✦</span></h1></div></header>
+  ${s.start && !s.todayCounts ? `<div class="card demo-banner"><div><b>Tudo pronto pra começar 🌱</b>A contagem começa ${s.start === addDays(today(), 1) ? 'amanhã' : 'em ' + s.start.slice(8, 10) + '/' + s.start.slice(5, 7)}. O que acontecer até lá não entra nos indicadores.</div></div>` : ''}
   <div class="grid2">
     <div class="card kpi hero"><div class="fire">${s.streak ? '🔥' : '🌱'}</div><div>
       <div class="k">Sequência das recorrentes</div>
@@ -901,6 +906,13 @@ function renderSettings() {
       <div class="picker hidden" id="recPick${i}"></div>
     </div>`).join('')}
     <div class="srow"><button class="linkbtn" data-act="recAdd">+ Nova tarefa de todo dia</button><button class="pillbtn" data-act="recSave">Salvar</button></div>
+  </div>
+
+  <div class="card set">
+    <h3>Indicadores</h3>
+    <div class="srow"><div><div class="t">Contagem a partir de</div><div class="d">${st.statsStart ? 'Tudo antes de ' + st.statsStart.slice(8, 10) + '/' + st.statsStart.slice(5, 7) + ' é ignorado. As tarefas não são apagadas.' : 'Desde o começo. Nenhuma tarefa é apagada ao recomeçar.'}</div></div><b>${st.statsStart ? st.statsStart.slice(8, 10) + '/' + st.statsStart.slice(5, 7) : 'início'}</b></div>
+    <div class="srow" style="display:block"><div class="t" style="margin-bottom:10px">Recomeçar a contagem</div>
+      <div class="chips"><button class="opt" data-act="statsStart" data-v="today">A partir de hoje</button><button class="opt" data-act="statsStart" data-v="tomorrow">A partir de amanhã</button>${st.statsStart ? '<button class="opt" data-act="statsStart" data-v="">Contar tudo</button>' : ''}</div></div>
   </div>
 
   <div class="card set">
@@ -1339,6 +1351,14 @@ document.addEventListener('click', e => {
     /* ajustes */
     case 'set': st[el.dataset.k] = el.dataset.v; saveSettings(true); render(); if (el.dataset.k === 'anim' && el.dataset.v !== 'off') { const r = el.getBoundingClientRect(); celebrate(r.left + r.width / 2, r.top + r.height / 2, '💜'); } break;
     case 'skin': st.skinTone = el.dataset.v || ''; st.tones = {}; saveSettings(true); render(); toast('Tom aplicado em todos os emojis ' + withTone('👋', st.skinTone)); break;
+    case 'statsStart': {
+      if (!confirmTwice(el, 'Toca de novo pra confirmar 🌱')) { el.classList.add('on'); setTimeout(() => el.isConnected && el.classList.remove('on'), 3000); break; }
+      const prev = st.statsStart || '';
+      const v = el.dataset.v === 'today' ? today() : el.dataset.v === 'tomorrow' ? addDays(today(), 1) : '';
+      st.statsStart = v; saveSettings(false); render();
+      toast(v ? 'Contagem recomeça ' + (el.dataset.v === 'tomorrow' ? 'amanhã' : 'hoje') + ' 🌱' : 'Contando tudo de novo', 'Desfazer', () => { st.statsStart = prev; saveSettings(false); render(); });
+      break;
+    }
     case 'sumToggle': st.summary.on = !st.summary.on; saveSettings(true); render(); break;
     case 'sumEmail': st.summary.email = !st.summary.email; saveSettings(true); render(); break;
     case 'sumHour': st.summary.hour = +el.dataset.v; saveSettings(true); render(); break;
