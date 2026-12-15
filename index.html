@@ -357,7 +357,7 @@ const LS = {
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} },
   del(k) { try { localStorage.removeItem(k); } catch (e) {} }
 };
-const APP_VERSION = '2.0';
+const APP_VERSION = '2.1';
 const DIAS = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'];
 const DIAS_LONGO = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
 
@@ -473,6 +473,7 @@ function mapId(tmp, real) {
   if (ED && ED.id === tmp) ED.id = real;
 }
 function applyResult(it, res) {
+  if (it.action === 'clear' && res && res.remaining > 0) Q.items.push({ action: 'clear', payload: {} }); // muita coisa antiga: continua em outra rodada
   if (it.action === 'add' && res && res.task) {
     mapId(it.payload.tmp, res.task.id);
     (res.subtasks || []).forEach(s => mapId(s.tmp, s.task.id));
@@ -1017,13 +1018,14 @@ function sortByTime() {
 function clearDone(el) {
   if (!confirmTwice(el, 'Toca de novo pra confirmar a limpeza 🧹')) { el.textContent = '🧹 Confirmar limpeza'; setTimeout(() => { if (el.isConnected) el.textContent = '🧹 Limpar concluídas'; }, 3000); return; }
   const n = groups().done.length;
+  S.tasks.forEach(t => { if (!t.parent && t.status === 'completed') t.archived = true; }); // saem da lista, seguem nos indicadores
   S.settings.clearedAt = new Date().toISOString();
   saveSettings(false);
   enqueue('clear', {});
   const r = el.getBoundingClientRect();
   if (S.settings.anim !== 'off') FX.sparkle(r.left + r.width / 2, r.top + r.height / 2);
   render();
-  toast(n === 1 ? 'Concluída limpa ✨' : 'Concluídas limpas ✨ Seguem valendo nos indicadores');
+  toast(isDemo() ? 'Concluídas limpas ✨ Seguem valendo nos indicadores' : 'Limpei aqui e no Google Tasks ✨ Seguem valendo nos indicadores');
 }
 function applyOrder(ids) {
   const g = groups();
