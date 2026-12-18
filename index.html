@@ -357,7 +357,7 @@ const LS = {
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} },
   del(k) { try { localStorage.removeItem(k); } catch (e) {} }
 };
-const APP_VERSION = '2.3';
+const APP_VERSION = '2.6';
 const DIAS = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'];
 const DIAS_LONGO = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
 
@@ -384,6 +384,7 @@ const DEFAULTS = {
   waterGoal: 4, waterStep: 1,
   summary: { on: true, hour: 7, email: false },
   defaultReminders: [0],
+  autoUndate: true,
   theme: 'auto', palette: 'ametista', anim: 'variadas',
   skinTone: '', tones: {}
 };
@@ -525,7 +526,7 @@ function setStatus(s, msg) {
 
 /* ---------- consultas ---------- */
 const byPos = (a, b) => (a.position < b.position ? -1 : a.position > b.position ? 1 : 0);
-const getTask = id => S.tasks.find(t => t.id === id);
+const getTask = id => S.tasks.find(t => t.id === id || t.id === idMap[id]); // aceita o id provisório de uma tarefa recém-criada
 const childrenOf = id => S.tasks.filter(t => t.parent === id).sort(byPos);
 function recOf(t) {
   if (!t || t.parent) return null;
@@ -713,13 +714,13 @@ function renderTasks() {
   if (g.next.length) {
     h += `<div class="sec"><button class="collapse ${S.ui.showNext ? '' : 'closed'}" data-act="toggleNext">${ICON.chev}Próximos dias <span class="count" style="font-size:12px;color:var(--a)">${g.next.length}</span></button></div>`;
     if (S.ui.showNext) {
-      let last = null;
-      h += `<div class="list">`;
-      g.next.forEach(t => {
-        if (t.due !== last) { last = t.due; h += `<div class="label" style="margin:6px 4px 0">${esc(dueLabel(t.due))}</div>`; }
-        h += itemHtml(t, false);
+      // um bloco por dia, cada um com a sua ordem (dá pra arrastar dentro do dia)
+      const porDia = [];
+      g.next.forEach(t => { const b = porDia[porDia.length - 1]; if (b && b.due === t.due) b.items.push(t); else porDia.push({ due: t.due, items: [t] }); });
+      porDia.forEach(b => {
+        h += `<div class="label" style="margin:10px 4px 8px">${esc(dueLabel(b.due))}</div>`;
+        h += `<div class="list">${b.items.map(t => itemHtml(t, true)).join('')}</div>`;
       });
-      h += `</div>`;
     }
   }
   if (g.done.length) {
@@ -909,6 +910,11 @@ function renderSettings() {
   </div>
 
   <div class="card set">
+    <h3>Virada do dia</h3>
+    <div class="srow"><div><div class="t">Tirar a data quando o dia chegar</div><div class="d">Logo depois da meia-noite, as tarefas marcadas pra hoje ficam sem data. As de outros dias seguem com data até chegar a vez delas. Lembretes continuam no mesmo horário.</div></div><button class="toggle ${st.autoUndate !== false ? 'on' : ''}" data-act="autoUndate"></button></div>
+  </div>
+
+  <div class="card set">
     <h3>Indicadores</h3>
     <div class="srow"><div><div class="t">Contagem a partir de</div><div class="d">${st.statsStart ? 'Tudo antes de ' + st.statsStart.slice(8, 10) + '/' + st.statsStart.slice(5, 7) + ' é ignorado. As tarefas não são apagadas.' : 'Desde o começo. Nenhuma tarefa é apagada ao recomeçar.'}</div></div><b>${st.statsStart ? st.statsStart.slice(8, 10) + '/' + st.statsStart.slice(5, 7) : 'início'}</b></div>
     <div class="srow" style="display:block"><div class="t" style="margin-bottom:10px">Recomeçar a contagem</div>
@@ -928,7 +934,7 @@ function renderSettings() {
     <div class="srow"><div><div class="t">Também por e-mail</div><div class="d">Além do aviso no Google Agenda</div></div><button class="toggle ${st.summary.email ? 'on' : ''}" data-act="sumEmail"></button></div>` : ''}
     <div class="srow" style="display:block"><div class="t">Lembrete padrão das tarefas com horário</div><div class="d" style="margin-bottom:10px">Dá pra mudar em cada tarefa também</div>
       <div class="chips">${REMINDERS.map(([m, l]) => `<button class="opt ${(st.defaultReminders || []).includes(m) ? 'on' : ''}" data-act="defRem" data-v="${m}">${l}</button>`).join('')}</div></div>
-    <div class="hint" style="padding-bottom:12px">Os avisos chegam pelo app <b>Google Agenda</b>, numa agenda roxa chamada "Yuri's Tasks". Deixe as notificações do Google Agenda ligadas no iPhone.</div>
+    <div class="hint" style="padding-bottom:12px">Os avisos chegam pelo app <b>Google Agenda</b>, numa agenda roxa chamada "Yuri's Tasks". Deixe as notificações do Google Agenda ligadas no iPhone e a agenda "Yuri's Tasks" marcada na lista de agendas do app.</div>
   </div>
 
   <div class="card set">
@@ -1358,6 +1364,7 @@ document.addEventListener('click', e => {
       toast(v ? 'Contagem recomeça ' + (el.dataset.v === 'tomorrow' ? 'amanhã' : 'hoje') + ' 🌱' : 'Contando tudo de novo', 'Desfazer', () => { st.statsStart = prev; saveSettings(false); render(); });
       break;
     }
+    case 'autoUndate': st.autoUndate = st.autoUndate === false; saveSettings(true); render(); toast(st.autoUndate ? 'Na virada do dia, as tarefas ficam sem data 🌙' : 'As datas ficam como estão'); break;
     case 'sumToggle': st.summary.on = !st.summary.on; saveSettings(true); render(); break;
     case 'sumEmail': st.summary.email = !st.summary.email; saveSettings(true); render(); break;
     case 'sumHour': st.summary.hour = +el.dataset.v; saveSettings(true); render(); break;
@@ -1477,10 +1484,14 @@ function endDrag() {
   const { idx, to, items } = DR;
   DR = null;
   if (idx === to) { items.forEach(i => { i.style.transform = ''; i.classList.remove('dragging'); }); return; }
-  const ids = items.map(i => i.dataset.id);
+  const ids = items.map(i => idMap[i.dataset.id] || i.dataset.id);
   const [m] = ids.splice(idx, 1); ids.splice(to, 0, m);
+  // monta a ordem completa (Hoje + Próximos dias) trocando só os itens da lista arrastada
   const g = groups();
-  renumber(ids.map(getTask).concat(g.next));
+  const naLista = new Set(ids);
+  let k = 0;
+  const todas = g.today.concat(g.next).map(t => (naLista.has(t.id) ? getTask(ids[k++]) : t));
+  renumber(todas);
   render();
   enqueue('move', { id: m, previous: to > 0 ? ids[to - 1] : null });
 }
