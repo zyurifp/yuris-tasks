@@ -283,6 +283,10 @@ nav.tabs button.on svg{filter:drop-shadow(0 2px 8px color-mix(in srgb,var(--a) 6
 .recrow .top2{display:flex;gap:8px;align-items:center}
 .recrow .emo-cur{width:42px;height:42px;font-size:22px;border-style:solid;border-color:var(--line)}
 .recrow .inp{flex:1}
+.rectime{display:flex;gap:8px;align-items:center;margin-top:8px;padding-left:50px;flex-wrap:wrap}
+.rectime input[type=time]{flex:none;width:120px;padding:8px 10px}
+.rectime select{flex:none;width:auto;padding:8px 10px}
+.rectime select:disabled{opacity:.45}
 .days7{display:flex;gap:5px;margin-top:8px;padding-left:50px;flex-wrap:wrap}
 .days7 button{width:32px;height:32px;border-radius:10px;font-size:12px;font-weight:800;background:var(--surface2);color:var(--muted);border:1px solid var(--line)}
 .days7 button.on{background:color-mix(in srgb,var(--a) 22%,transparent);color:var(--a);border-color:var(--a)}
@@ -357,7 +361,7 @@ const LS = {
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} },
   del(k) { try { localStorage.removeItem(k); } catch (e) {} }
 };
-const APP_VERSION = '2.6';
+const APP_VERSION = '2.7';
 const DIAS = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'];
 const DIAS_LONGO = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
 
@@ -474,6 +478,7 @@ function mapId(tmp, real) {
   if (ED && ED.id === tmp) ED.id = real;
 }
 function applyResult(it, res) {
+  if (it.action === 'settings') Q.again = true; // a parte do Google pode ter criado tarefas de todo dia: busca já
   if (it.action === 'clear' && res && res.remaining > 0) Q.items.push({ action: 'clear', payload: {} }); // muita coisa antiga: continua em outra rodada
   if (it.action === 'add' && res && res.task) {
     mapId(it.payload.tmp, res.task.id);
@@ -528,10 +533,15 @@ function setStatus(s, msg) {
 const byPos = (a, b) => (a.position < b.position ? -1 : a.position > b.position ? 1 : 0);
 const getTask = id => S.tasks.find(t => t.id === id || t.id === idMap[id]); // aceita o id provisório de uma tarefa recém-criada
 const childrenOf = id => S.tasks.filter(t => t.parent === id).sort(byPos);
+function recMatches(r, title) {
+  const p = parseTitle(title);
+  return normal(p.text) === normal(r.text) && (!r.time || p.time === r.time);
+}
 function recOf(t) {
   if (!t || t.parent) return null;
-  const n = normal(parseTitle(t.title).text);
-  return (S.settings.recurring || []).find(r => normal(r.text) === n) || null;
+  const recs = S.settings.recurring || [];
+  const p = parseTitle(t.title);
+  return recs.find(r => r.time && recMatches(r, t.title)) || recs.find(r => !r.time && normal(r.text) === normal(p.text)) || null;
 }
 const waterRec = () => (S.settings.recurring || []).find(r => r.water);
 function groups() {
@@ -818,7 +828,7 @@ function computeStats() {
   const recDone = (d, r) => {
     if (d < start) return false;
     if (r.water && waterOf(d) >= (Number(S.settings.waterGoal) || 4)) return true;
-    return (byDay[d] || []).some(t => normal(parseTitle(t.title).text) === normal(r.text));
+    return (byDay[d] || []).some(t => recMatches(r, t.title));
   };
   const fullDay = d => { const act = recs.filter(r => (r.days || []).includes(dow(d))); return act.length > 0 && act.every(r => recDone(d, r)); };
   let i = fullDay(T) ? 0 : 1, streak = 0;
@@ -898,12 +908,15 @@ function renderSettings() {
 
   <div class="card set">
     <h3>Tarefas de todo dia</h3>
-    <div class="d hint" style="margin:0 0 4px">Aparecem sozinhas no topo da lista, nos dias marcados. Se uma ficar sem concluir, ela continua lá no dia seguinte sem duplicar.</div>
+    <div class="d hint" style="margin:0 0 4px">Aparecem sozinhas no topo da lista, nos dias marcados. Se uma ficar sem concluir, ela continua lá no dia seguinte sem duplicar. Com horário, ela já nasce no seu formato (tarefa - 07:00) e com o aviso escolhido. Dá pra ter a mesma tarefa em horários diferentes.</div>
     ${(st.recurring || []).map((r, i) => `<div class="recrow">
       <div class="top2"><button class="emo-cur" data-act="recEmoji" data-i="${i}">${r.emoji || '➕'}</button>
         <input class="inp" value="${esc(r.text)}" data-rec-text="${i}" placeholder="Nome da tarefa">
         ${r.water ? '' : `<button class="x" data-act="recDel" data-i="${i}" aria-label="Remover">${ICON.x}</button>`}</div>
       <div class="days7">${DIAS.map((d, k) => `<button class="${(r.days || []).includes(k) ? 'on' : ''}" data-act="recDay" data-i="${i}" data-d="${k}">${d}</button>`).join('')}${r.water ? '<span class="tag">💧 contador de água</span>' : ''}</div>
+      <div class="rectime"><span>🕒</span><input type="time" class="inp" value="${r.time || ''}" data-rec-time="${i}" aria-label="Horário">
+        <select class="inp" data-rec-rem="${i}" ${r.time ? '' : 'disabled'} aria-label="Aviso">${[['', 'Sem aviso'], ['0', 'Aviso na hora'], ['5', '5 min antes'], ['15', '15 min antes'], ['30', '30 min antes'], ['60', '1 h antes']].map(([v, l]) => `<option value="${v}" ${String(r.rem && r.rem.length ? r.rem[0] : '') === v ? 'selected' : ''}>${l}</option>`).join('')}</select>
+        ${r.time ? '' : '<span class="hint" style="margin:0">sem horário</span>'}</div>
       <div class="picker hidden" id="recPick${i}"></div>
     </div>`).join('')}
     <div class="srow"><button class="linkbtn" data-act="recAdd">+ Nova tarefa de todo dia</button><button class="pillbtn" data-act="recSave">Salvar</button></div>
@@ -992,8 +1005,7 @@ function milestones() {
   const T = today();
   const recs = (S.settings.recurring || []).filter(r => (r.days || []).includes(dow(T)));
   const g = groups();
-  const doneToday = g.doneAll.map(t => normal(parseTitle(t.title).text));
-  const allRec = recs.length && recs.every(r => doneToday.includes(normal(r.text)));
+  const allRec = recs.length && recs.every(r => g.doneAll.some(t => recMatches(r, t.title)));
   if (allRec && !LS.get('yt_cele_rec_' + T, false)) {
     LS.set('yt_cele_rec_' + T, true);
     setTimeout(() => { FX.big(); toast('Todas as tarefas de todo dia feitas! 🔥 Sequência mantida'); }, 200);
@@ -1304,7 +1316,12 @@ function saveSettings(soft) {
   clearTimeout(settingsTimer);
   settingsTimer = setTimeout(() => enqueue('settings', { settings: S.settings }), soft ? 700 : 0);
 }
-function readRecInputs() { $$('[data-rec-text]').forEach(i => { S.settings.recurring[+i.dataset.recText].text = i.value; }); }
+function readRecInputs() {
+  $$('[data-rec-text]').forEach(i => { S.settings.recurring[+i.dataset.recText].text = i.value; });
+  $$('[data-rec-time]').forEach(i => { const r = S.settings.recurring[+i.dataset.recTime]; r.time = i.value || ''; if (!r.time) r.rem = null; });
+  $$('[data-rec-rem]').forEach(i => { const r = S.settings.recurring[+i.dataset.recRem]; if (r.time) r.rem = i.value === '' ? null : [Number(i.value)]; });
+}
+document.addEventListener('change', e => { if (e.target.dataset && e.target.dataset.recTime !== undefined) { readRecInputs(); render(); } });
 
 /* =========================================================
    EVENTOS
@@ -1433,9 +1450,8 @@ function ensureRecurringLocal() {
   const top = S.tasks.filter(t => !t.parent);
   [...S.settings.recurring].reverse().forEach(r => {
     if (!(r.days || []).includes(dow(T))) return;
-    const n = normal(r.text);
-    const has = top.some(t => normal(parseTitle(t.title).text) === n && (t.status !== 'completed' || dayOf(t.completed) === T));
-    if (!has) S.tasks.push({ id: 'tmp_' + Math.random().toString(36).slice(2, 10), title: compose(r.text, r.emoji, null), notes: '', status: 'needsAction', completed: null, due: null, parent: null, position: '0000000000000000000' + Math.floor(Math.random() * 9), prio: 0, rem: null });
+    const has = top.some(t => recMatches(r, t.title) && (t.status !== 'completed' || dayOf(t.completed) === T));
+    if (!has) S.tasks.push({ id: 'tmp_' + Math.random().toString(36).slice(2, 10), title: compose(r.text, r.emoji, r.time || null), notes: '', status: 'needsAction', completed: null, due: null, parent: null, position: '0000000000000000000' + Math.floor(Math.random() * 9), prio: 0, rem: r.time && r.rem ? r.rem.slice() : null });
   });
   persist();
 }
