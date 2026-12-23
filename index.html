@@ -361,7 +361,7 @@ const LS = {
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} },
   del(k) { try { localStorage.removeItem(k); } catch (e) {} }
 };
-const APP_VERSION = '2.7';
+const APP_VERSION = '2.8';
 const DIAS = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'];
 const DIAS_LONGO = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
 
@@ -559,7 +559,8 @@ const waterToday = () => S.water[today()] || 0;
 function waterTask() {
   const r = waterRec(); if (!r) return null;
   const n = normal(r.text);
-  return S.tasks.find(t => !t.parent && t.status !== 'completed' && normal(parseTitle(t.title).text) === n) || null;
+  const T = today(); // a de amanhã (ou de outro dia) fica quietinha até o dia dela
+  return S.tasks.filter(t => !t.parent && t.status !== 'completed' && !(t.due && t.due > T) && normal(parseTitle(t.title).text) === n).sort(byPos)[0] || null;
 }
 function newPosAfterAll() {
   const open = S.tasks.filter(t => !t.parent && t.status !== 'completed').sort(byPos);
@@ -780,9 +781,9 @@ function itemHtml(t, draggable) {
   const p = parseTitle(t.title);
   const done = t.status === 'completed';
   const rec = recOf(t);
-  const isWater = rec && rec.water && !done;
-  const kids = childrenOf(t.id);
   const T = today();
+  const isWater = rec && rec.water && !done && !(t.due && t.due > T);
+  const kids = childrenOf(t.id);
   let meta = '';
   if (p.time) meta += `<span class="chip time">${ICON.clock}${p.time}${t.rem && t.rem.length && !done ? ' · 🔔' : ''}</span>`;
   if (isWater) meta += `<span class="chip water">💧 ${String(waterToday()).replace('.', ',')}/${S.settings.waterGoal} L</span>`;
@@ -916,7 +917,7 @@ function renderSettings() {
       <div class="days7">${DIAS.map((d, k) => `<button class="${(r.days || []).includes(k) ? 'on' : ''}" data-act="recDay" data-i="${i}" data-d="${k}">${d}</button>`).join('')}${r.water ? '<span class="tag">💧 contador de água</span>' : ''}</div>
       <div class="rectime"><span>🕒</span><input type="time" class="inp" value="${r.time || ''}" data-rec-time="${i}" aria-label="Horário">
         <select class="inp" data-rec-rem="${i}" ${r.time ? '' : 'disabled'} aria-label="Aviso">${[['', 'Sem aviso'], ['0', 'Aviso na hora'], ['5', '5 min antes'], ['15', '15 min antes'], ['30', '30 min antes'], ['60', '1 h antes']].map(([v, l]) => `<option value="${v}" ${String(r.rem && r.rem.length ? r.rem[0] : '') === v ? 'selected' : ''}>${l}</option>`).join('')}</select>
-        ${r.time ? '' : '<span class="hint" style="margin:0">sem horário</span>'}</div>
+        <span class="hint ${r.time ? 'hidden' : ''}" style="margin:0" data-rec-notime="${i}">sem horário</span></div>
       <div class="picker hidden" id="recPick${i}"></div>
     </div>`).join('')}
     <div class="srow"><button class="linkbtn" data-act="recAdd">+ Nova tarefa de todo dia</button><button class="pillbtn" data-act="recSave">Salvar</button></div>
@@ -988,7 +989,7 @@ function toggleTask(id, el) {
   const t = getTask(id); if (!t) return;
   const doneNow = t.status !== 'completed';
   const rec = recOf(t);
-  if (doneNow && rec && rec.water) { addWater(1, el); return; }
+  if (doneNow && rec && rec.water && !(t.due && t.due > today())) { addWater(1, el); return; }
   t.status = doneNow ? 'completed' : 'needsAction';
   t.completed = doneNow ? new Date().toISOString() : null;
   enqueue('complete', { id, done: doneNow });
@@ -1081,6 +1082,7 @@ function openEditor(id, parentId) {
     ED = { id: null, isSub: !!parentId, parent: parentId || null, text: '', emoji: '', time: '', due: parentId ? null : (evening ? addDays(T, 1) : T), notes: '', prio: 0,
       rem: (S.settings.defaultReminders || []).slice(), subs: [], newSubs: [], picker: false, sure: false, emojiTouched: false };
   }
+  ED.hadTime = !!ED.time;
   ED.orig = editorSig();
   drawEditor();
   $('#overlay').classList.add('on'); $('#sheet').classList.add('on');
@@ -1157,12 +1159,9 @@ function drawEditor() {
   </div></div>`}
   <div class="field"><div class="label">Horário</div><div class="row2">
     <input type="time" class="inp" id="edTime" value="${ED.time}" style="width:130px">
-    ${ED.time ? `<button class="linkbtn" data-act="clearTime">Tirar horário</button>` : '<span class="hint" style="margin:0">Fica no seu formato: tarefa - 17:30</span>'}
+    <span id="edTimeSide">${timeSideHtml()}</span>
   </div></div>
-  ${ED.time ? `<div class="field"><div class="label">${ICON.bell.replace('<svg', '<svg width="14" height="14"')} Lembretes</div><div class="chips">
-    ${REMINDERS.map(([m, l]) => `<button class="opt ${ED.rem.includes(m) ? 'on' : ''}" data-act="rem" data-v="${m}">${l}</button>`).join('')}
-    <button class="opt ${ED.rem.length ? '' : 'on'}" data-act="remNone">Sem aviso</button></div>
-    <div class="hint">Os avisos chegam pelo Google Agenda${isDemo() ? ' (depois de conectar)' : ''}.${!ED.due && !ED.isSub ? ' Sem data, o aviso toca hoje no horário e, se a tarefa seguir aberta, nos próximos dias também.' : ''}</div></div>` : ''}
+  <div id="edRemBox">${remBoxHtml()}</div>
   ${ED.isSub ? '' : `<div class="field"><div class="label">Prioridade</div><div class="chips">
     ${PRIOS.map(([v, l]) => `<button class="opt pr${v} ${ED.prio === v ? 'on' : ''}" data-act="prio" data-v="${v}">${l}</button>`).join('')}</div></div>
   <div class="field"><div class="label">Subtarefas</div>
@@ -1175,6 +1174,26 @@ function drawEditor() {
     <button class="btn" data-act="save">${ED.id ? 'Salvar' : 'Adicionar'}</button>
   </div>`;
   const ta = $('#edText'); autosize(ta);
+}
+function timeSideHtml() {
+  return ED.time ? `<button class="linkbtn" data-act="clearTime">Tirar horário</button>` : '<span class="hint" style="margin:0">Fica no seu formato: tarefa - 17:30</span>';
+}
+function remBoxHtml() {
+  if (!ED.time) return '';
+  return `<div class="field"><div class="label">${ICON.bell.replace('<svg', '<svg width="14" height="14"')} Lembretes</div><div class="chips">
+    ${REMINDERS.map(([m, l]) => `<button class="opt ${ED.rem.includes(m) ? 'on' : ''}" data-act="rem" data-v="${m}">${l}</button>`).join('')}
+    <button class="opt ${ED.rem.length ? '' : 'on'}" data-act="remNone">Sem aviso</button></div>
+    <div class="hint">Os avisos chegam pelo Google Agenda${isDemo() ? ' (depois de conectar)' : ''}.${!ED.due && !ED.isSub ? ' Sem data, o aviso toca hoje no horário e, se a tarefa seguir aberta, nos próximos dias também.' : ''}</div></div>`;
+}
+/* o navegador avisa a cada dígito: atualiza só o que está em volta, sem tocar no campo */
+function onTimeTyped(v) {
+  ED.time = v;
+  if (v && !ED.hadTime) { // ganhou horário agora: sugere o lembrete padrão, uma vez só
+    ED.hadTime = true;
+    if (!ED.rem.length) ED.rem = (S.settings.defaultReminders || []).slice();
+  }
+  $('#edTimeSide').innerHTML = timeSideHtml();
+  $('#edRemBox').innerHTML = remBoxHtml();
 }
 function emoRowHtml(sug) {
   return `<button class="emo-cur" data-act="togglePicker" aria-label="Escolher emoji">${ED.emoji || '😀'}</button>
@@ -1321,7 +1340,12 @@ function readRecInputs() {
   $$('[data-rec-time]').forEach(i => { const r = S.settings.recurring[+i.dataset.recTime]; r.time = i.value || ''; if (!r.time) r.rem = null; });
   $$('[data-rec-rem]').forEach(i => { const r = S.settings.recurring[+i.dataset.recRem]; if (r.time) r.rem = i.value === '' ? null : [Number(i.value)]; });
 }
-document.addEventListener('change', e => { if (e.target.dataset && e.target.dataset.recTime !== undefined) { readRecInputs(); render(); } });
+document.addEventListener('change', e => { if (e.target.dataset && e.target.dataset.recTime !== undefined) {
+  const i = e.target.dataset.recTime, has = !!e.target.value;
+  $(`[data-rec-rem="${i}"]`).disabled = !has;
+  $(`[data-rec-notime="${i}"]`).classList.toggle('hidden', has);
+  readRecInputs();
+} });
 
 /* =========================================================
    EVENTOS
@@ -1355,7 +1379,7 @@ document.addEventListener('click', e => {
     case 'pickEmoji': readEditorInputs(); ED.emoji = el.dataset.e; ED.emojiTouched = true; ED.picker = false; drawEditor(); break;
     case 'noEmoji': readEditorInputs(); ED.emoji = ''; ED.emojiTouched = true; drawEditor(); break;
     case 'due': readEditorInputs(); ED.due = el.dataset.v || null; drawEditor(); break;
-    case 'clearTime': readEditorInputs(); ED.time = ''; drawEditor(); break;
+    case 'clearTime': readEditorInputs(); ED.time = ''; ED.hadTime = false; drawEditor(); break;
     case 'rem': { readEditorInputs(); const m = +el.dataset.v; ED.rem = ED.rem.includes(m) ? ED.rem.filter(x => x !== m) : ED.rem.concat(m).sort((x, y) => x - y); drawEditor(); break; }
     case 'remNone': readEditorInputs(); ED.rem = []; drawEditor(); break;
     case 'prio': readEditorInputs(); ED.prio = +el.dataset.v; drawEditor(); break;
@@ -1427,7 +1451,7 @@ function score1(text) {
 }
 document.addEventListener('change', e => {
   if (!ED) return;
-  if (e.target.id === 'edTime') { readEditorInputs(); const had = !!ED.time; ED.time = e.target.value; if (!had && ED.time && !ED.rem.length) ED.rem = (S.settings.defaultReminders || []).slice(); drawEditor(); }
+  if (e.target.id === 'edTime') onTimeTyped(e.target.value);
   if (e.target.id === 'edDate') { readEditorInputs(); ED.due = e.target.value || null; drawEditor(); }
 });
 document.addEventListener('keydown', e => {
@@ -1695,7 +1719,7 @@ applyLook();
 render();
 if (!isDemo()) { if (Q.items.length) runQueue(); else sync(); }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { if (!isDemo()) sync(); else { ensureRecurringLocal(); render(); } } });
-setInterval(() => { if (document.visibilityState === 'visible' && !isDemo() && !$('#sheet').classList.contains('on') && !DR) sync(); }, 90000);
+setInterval(() => { if (document.visibilityState === 'visible' && !isDemo() && !$('#sheet').classList.contains('on') && !DR && !document.activeElement.matches('input, textarea, select')) sync(); }, 90000);
 if ('serviceWorker' in navigator && location.protocol === 'https:' && window.top === window.self) {
   try {
     const hadController = !!navigator.serviceWorker.controller;
