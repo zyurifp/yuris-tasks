@@ -1,17 +1,14 @@
 {
-  "name": "Yuri's Tasks",
-  "short_name": "Yuri's Tasks",
-  "description": "As tarefas do Yuri, do jeito do Yuri 💜",
-  "lang": "pt-BR",
+  "name": "Yuri's Gym",
+  "short_name": "Yuri's Gym",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "orientation": "portrait",
-  "background_color": "#110C1C",
-  "theme_color": "#6D28D9",
+  "background_color": "#0D0A13",
+  "theme_color": "#0D0A13",
+  "lang": "pt-BR",
   "icons": [
-    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
-    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
-    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
   ]
 }
